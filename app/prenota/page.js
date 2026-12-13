@@ -208,9 +208,17 @@ export default function Prenota() {
                         : 'border-zinc-800 bg-zinc-900 hover:border-zinc-600')
                     }
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 font-bold text-amber-400">
-                      {b.name.slice(0, 1).toUpperCase()}
-                    </span>
+                    {b.photo_url ? (
+                      <img
+                        src={b.photo_url}
+                        alt={b.name}
+                        className="h-10 w-10 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-800 font-bold text-amber-400">
+                        {b.name.slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
                     <span className="font-medium">{b.name}</span>
                   </button>
                 ))}
