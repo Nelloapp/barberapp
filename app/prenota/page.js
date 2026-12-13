@@ -15,6 +15,30 @@ function todayStr() {
   const d = new Date()
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 }
+function prettyDate(s) {
+  return new Date(s + 'T00:00:00').toLocaleDateString('it-IT', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
+}
+
+function Step({ n, title, children }) {
+  return (
+    <section className="mb-6">
+      <div className="mb-3 flex items-center gap-3">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-sm font-bold text-zinc-950">
+          {n}
+        </span>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">{title}</h2>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+const inputCls =
+  'w-full rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-zinc-100 placeholder-zinc-500 outline-none focus:border-amber-400 [color-scheme:dark]'
 
 export default function Prenota() {
   const [settings, setSettings] = useState(null)
@@ -31,6 +55,7 @@ export default function Prenota() {
   const [phone, setPhone] = useState('')
   const [msg, setMsg] = useState('')
   const [sending, setSending] = useState(false)
+  const [done, setDone] = useState(null)
 
   useEffect(() => {
     const t = todayStr()
@@ -92,7 +117,7 @@ export default function Prenota() {
     e.preventDefault()
     setMsg('')
     if (!barberId || !serviceId || !time || !name.trim()) {
-      setMsg('Compila barbiere, servizio, orario e nome.')
+      setMsg('Scegli barbiere, servizio e orario, e scrivi il tuo nome.')
       return
     }
     setSending(true)
@@ -114,121 +139,178 @@ export default function Prenota() {
       await loadBooked()
       return
     }
-    setMsg('Prenotazione confermata! Ti aspettiamo.')
+    const b = barbers.find((x) => x.id === barberId)
+    const s = services.find((x) => x.id === serviceId)
+    setDone({
+      barber: b ? b.name : '',
+      service: s ? s.name : '',
+      date,
+      time,
+      name: name.trim(),
+    })
+  }
+
+  function nuova() {
+    setDone(null)
     setTime('')
-    await loadBooked()
+    setServiceId('')
+    setMsg('')
+    loadBooked()
   }
 
   const slots = getSlots()
+  const shopName = settings ? settings.app_name : ''
 
   return (
-    <main className="min-h-screen bg-gray-100 p-4 text-gray-900">
-      <div className="mx-auto max-w-md rounded-2xl bg-white p-5 shadow">
-        <h1 className="mb-4 text-2xl font-bold">
-          {settings ? settings.app_name : 'Prenota'}
-        </h1>
+    <main className="min-h-screen bg-zinc-950 px-4 py-8 text-zinc-100">
+      <div className="mx-auto max-w-md">
+        <header className="mb-8 text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-400">
+            Prenota online
+          </p>
+          <h1 className="mt-2 text-3xl font-bold">{shopName || ' '}</h1>
+          <p className="mt-1 text-sm text-zinc-400">Scegli il tuo appuntamento in pochi tocchi</p>
+        </header>
 
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label className="mb-1 block text-sm font-medium">Barbiere</label>
-            <select
-              className="w-full rounded border p-2"
-              value={barberId}
-              onChange={(e) => setBarberId(e.target.value)}
+        {done ? (
+          <div className="rounded-2xl border border-amber-400/40 bg-zinc-900 p-6 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400 text-2xl text-zinc-950">
+              ✓
+            </div>
+            <h2 className="text-xl font-bold">Prenotazione confermata</h2>
+            <p className="mt-1 text-sm text-zinc-400">Ti aspettiamo, {done.name}!</p>
+            <div className="mt-5 space-y-1 rounded-xl bg-zinc-950 p-4 text-left text-sm">
+              <p><span className="text-zinc-500">Barbiere:</span> {done.barber}</p>
+              <p><span className="text-zinc-500">Servizio:</span> {done.service}</p>
+              <p><span className="text-zinc-500">Data:</span> {prettyDate(done.date)}</p>
+              <p><span className="text-zinc-500">Ora:</span> {done.time}</p>
+            </div>
+            <button
+              onClick={nuova}
+              className="mt-5 w-full rounded-xl border border-zinc-700 p-3 font-semibold hover:border-amber-400"
             >
-              <option value="">Scegli...</option>
-              {barbers.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
+              Nuova prenotazione
+            </button>
           </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium">Servizio</label>
-            <select
-              className="w-full rounded border p-2"
-              value={serviceId}
-              onChange={(e) => setServiceId(e.target.value)}
-            >
-              <option value="">Scegli...</option>
-              {services.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} - {Number(s.price).toFixed(0)} €
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium">Data</label>
-            <input
-              type="date"
-              min={today}
-              className="w-full rounded border p-2"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium">Orario</label>
-            {!barberId ? (
-              <p className="text-sm text-gray-500">Scegli prima il barbiere.</p>
-            ) : slots.length === 0 ? (
-              <p className="text-sm text-gray-500">Nessun orario disponibile in questa data.</p>
-            ) : (
-              <div className="grid grid-cols-4 gap-2">
-                {slots.map((s) => (
+        ) : (
+          <form onSubmit={submit}>
+            <Step n="1" title="Barbiere">
+              <div className="grid grid-cols-2 gap-3">
+                {barbers.map((b) => (
                   <button
                     type="button"
-                    key={s.t}
-                    disabled={s.taken}
-                    onClick={() => setTime(s.t)}
+                    key={b.id}
+                    onClick={() => setBarberId(b.id)}
                     className={
-                      'rounded border p-2 text-sm ' +
-                      (s.taken
-                        ? 'cursor-not-allowed bg-gray-200 text-gray-400 line-through'
-                        : time === s.t
-                        ? 'bg-black text-white'
-                        : 'bg-white')
+                      'flex items-center gap-3 rounded-xl border p-3 text-left transition ' +
+                      (barberId === b.id
+                        ? 'border-amber-400 bg-amber-400/10 text-amber-300'
+                        : 'border-zinc-800 bg-zinc-900 hover:border-zinc-600')
                     }
                   >
-                    {s.t}
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 font-bold text-amber-400">
+                      {b.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="font-medium">{b.name}</span>
                   </button>
                 ))}
               </div>
-            )}
-          </div>
+            </Step>
 
-          <div>
-            <label className="mb-1 block text-sm font-medium">Il tuo nome</label>
-            <input
-              className="w-full rounded border p-2"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
+            <Step n="2" title="Servizio">
+              <div className="space-y-2">
+                {services.map((s) => (
+                  <button
+                    type="button"
+                    key={s.id}
+                    onClick={() => setServiceId(s.id)}
+                    className={
+                      'flex w-full items-center justify-between rounded-xl border p-3 text-left transition ' +
+                      (serviceId === s.id
+                        ? 'border-amber-400 bg-amber-400/10'
+                        : 'border-zinc-800 bg-zinc-900 hover:border-zinc-600')
+                    }
+                  >
+                    <span>
+                      <span className="block font-medium">{s.name}</span>
+                      <span className="text-xs text-zinc-500">{s.duration_minutes} min</span>
+                    </span>
+                    <span className="font-bold text-amber-400">
+                      {Number(s.price).toFixed(0)} €
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </Step>
 
-          <div>
-            <label className="mb-1 block text-sm font-medium">Telefono (facoltativo)</label>
-            <input
-              type="tel"
-              className="w-full rounded border p-2"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </div>
+            <Step n="3" title="Data">
+              <input
+                type="date"
+                min={today}
+                className={inputCls}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </Step>
 
-          <button
-            type="submit"
-            disabled={sending}
-            className="w-full rounded bg-black p-3 font-semibold text-white disabled:opacity-50"
-          >
-            {sending ? 'Invio...' : 'Prenota'}
-          </button>
+            <Step n="4" title="Orario">
+              {!barberId ? (
+                <p className="text-sm text-zinc-500">Scegli prima il barbiere.</p>
+              ) : slots.length === 0 ? (
+                <p className="text-sm text-zinc-500">Nessun orario disponibile in questa data.</p>
+              ) : (
+                <div className="grid grid-cols-4 gap-2">
+                  {slots.map((s) => (
+                    <button
+                      type="button"
+                      key={s.t}
+                      disabled={s.taken}
+                      onClick={() => setTime(s.t)}
+                      className={
+                        'rounded-lg border p-2 text-sm transition ' +
+                        (s.taken
+                          ? 'cursor-not-allowed border-zinc-900 bg-zinc-900 text-zinc-700 line-through'
+                          : time === s.t
+                          ? 'border-amber-400 bg-amber-400 font-bold text-zinc-950'
+                          : 'border-zinc-800 bg-zinc-900 hover:border-zinc-600')
+                      }
+                    >
+                      {s.t}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Step>
 
-          {msg && <p className="text-center text-sm font-medium">{msg}</p>}
-        </form>
+            <Step n="5" title="I tuoi dati">
+              <div className="space-y-3">
+                <input
+                  className={inputCls}
+                  placeholder="Il tuo nome"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <input
+                  type="tel"
+                  className={inputCls}
+                  placeholder="Telefono (facoltativo)"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+            </Step>
+
+            {msg && <p className="mb-3 text-center text-sm font-medium text-red-400">{msg}</p>}
+
+            <button
+              type="submit"
+              disabled={sending}
+              className="w-full rounded-xl bg-amber-400 p-4 font-bold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-50"
+            >
+              {sending ? 'Invio...' : 'Conferma prenotazione'}
+            </button>
+          </form>
+        )}
       </div>
     </main>
   )
