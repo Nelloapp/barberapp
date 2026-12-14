@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import Barbieri from './Barbieri'
+import Servizi from './Servizi'
 
 function todayStr() {
   const d = new Date()
@@ -14,6 +15,7 @@ const GIORNI = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab']
 const TABS = [
   ['prenotazioni', 'Prenotazioni'],
   ['barbieri', 'Barbieri'],
+  ['servizi', 'Servizi'],
   ['impostazioni', 'Impostazioni'],
 ]
 
@@ -225,6 +227,7 @@ export default function Admin() {
         )}
 
         {tab === 'barbieri' && <Barbieri />}
+                {tab === 'servizi' && <Servizi />}
 
         {tab === 'impostazioni' && (
           <form onSubmit={salva} className="space-y-5">
